@@ -3,11 +3,13 @@ import fs from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
 
+import dbConnect from "@/app/lib/db";
+import { saveLeads } from "@/app/features/leads/services/saveLeads";
 import { runScraper } from "@/app/lib/gosom";
 
 export async function POST(req: NextRequest) {
    try {
-      const { query } = await req.json();
+      const { query, bbox, cellSize, depth } = await req.json();
 
       if (!query?.trim()) {
          return NextResponse.json(
@@ -15,6 +17,9 @@ export async function POST(req: NextRequest) {
             { status: 400 },
          );
       }
+
+      // Connect to MongoDB
+      await dbConnect();
 
       const jobId = randomUUID();
 
@@ -29,17 +34,40 @@ export async function POST(req: NextRequest) {
 
       await runScraper({
          jobDir,
+         bbox,
+         cellSize,
+         depth,
       });
 
+      console.log("Scraper finished");
+
       const text = await fs.readFile(resultsPath, "utf8");
+      console.log("Read results");
 
       const results = text
          .trim()
          .split(/\r?\n/)
          .filter(Boolean)
          .map((line) => JSON.parse(line));
+      console.log("Parsed", results.length);
 
-      return NextResponse.json(results);
+      // Save scraped leads
+      console.log("Saving...");
+      const database = await saveLeads(results);
+
+      console.log("Saved!");
+
+      // Delete the temporary job folder
+      await fs.rm(jobDir, {
+         recursive: true,
+         force: true,
+      });
+
+      return NextResponse.json({
+         success: true,
+         leads: results,
+         database,
+      });
    } catch (error) {
       console.error(error);
 
