@@ -38,10 +38,6 @@ export default function SelectionBox({
       >
    >({});
 
-   useEffect(() => {
-      tempBBox.current = bbox;
-   }, [bbox]);
-
    const currentBBox = dragging.current ? tempBBox.current : bbox;
 
    const centerLng = (currentBBox.west + currentBBox.east) / 2;
@@ -70,8 +66,10 @@ export default function SelectionBox({
       markerRef.current.setLngLat([centerLng, centerLat]);
    }
 
-   function updateHandles() {
+   function updateHandles(skipHandle?: string) {
       for (const handle of getHandles()) {
+         if (handle.id === skipHandle) continue;
+
          handleRefs.current[handle.id]?.marker.setLngLat([
             handle.lng,
             handle.lat,
@@ -330,7 +328,7 @@ export default function SelectionBox({
 
             updateMarker();
 
-            updateHandles();
+            updateHandles(handle.id);
          });
 
          marker.on("dragend", () => {
@@ -417,6 +415,8 @@ export default function SelectionBox({
    }, [bbox]);
 
    useEffect(() => {
+      tempBBox.current = bbox;
+
       updatePolygon();
       updateHandles();
       updateMarker();
